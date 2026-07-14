@@ -16,6 +16,8 @@ the same pictures and videos, is live on Nostr under your own keys.
 It's a single small service you run on your own server. No paid X API, no
 third-party bridge holding your keys, no rented infrastructure.
 
+Goal: Spread uncensorable Bitcoin edcuation all over the world!
+
 <p align="center">
   <img src="assets/dashboard.png" alt="xnostr dashboard" width="90%">
 </p>
