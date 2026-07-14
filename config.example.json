@@ -1,0 +1,23 @@
+{
+  "poll_interval_seconds": 300,
+  "max_post_age_hours": 48,
+  "max_attempts": 5,
+  "media_base_url": "https://your-domain.example.com/media",
+  "relays": [
+    "wss://relay.damus.io",
+    "wss://nos.lol",
+    "wss://relay.primal.net",
+    "wss://nostr.mom",
+    "wss://offchain.pub",
+    "wss://relay.nostr.band"
+  ],
+  "accounts": [
+    {"x_username": "your_x_account_1", "nsec_env": "NSEC_ACCOUNT1"},
+    {"x_username": "your_x_account_2", "nsec_env": "NSEC_ACCOUNT2"}
+  ],
+  "ntfy": {
+    "enabled": true,
+    "server": "https://ntfy.sh",
+    "topic": "CHANGE-ME-to-a-long-random-secret-topic"
+  }
+}

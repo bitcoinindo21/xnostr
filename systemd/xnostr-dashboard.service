@@ -1,0 +1,20 @@
+[Unit]
+Description=X to Nostr bridge - dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=xnostr
+Group=xnostr
+WorkingDirectory=/opt/xnostr
+ExecStart=/opt/xnostr/venv/bin/uvicorn dashboard:app --host 127.0.0.1 --port 8080
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/xnostr
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

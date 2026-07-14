@@ -1,0 +1,11 @@
+# secrets & runtime state — never commit these
+.env
+.env.dash
+config.json
+cookies/
+accounts.db*
+db.sqlite*
+media/
+venv/
+__pycache__/
+*.pyc

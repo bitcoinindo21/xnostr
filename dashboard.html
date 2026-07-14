@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X → Nostr Bridge</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e;
+    --green: #3fb950; --red: #f85149; --yellow: #d29922; --purple: #bc8cff;
+    --accent: #f7931a;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  h1 .zap { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 20px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .card h2 { font-size: 15px; margin-bottom: 8px; }
+  .card h2 a { color: var(--text); text-decoration: none; }
+  .kv { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; }
+  .kv .k { color: var(--muted); }
+  .npub { font-family: ui-monospace, monospace; font-size: 11px; color: var(--purple); word-break: break-all; margin-bottom: 8px; }
+  .stat-ok { color: var(--green); } .stat-bad { color: var(--red); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-size: 12px; font-weight: 600; background: #10151c; }
+  td { font-size: 13px; }
+  tr:last-child td { border-bottom: none; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .b-posted { background: #12261e; color: var(--green); }
+  .b-failed { background: #2d1517; color: var(--red); }
+  .b-pending { background: #2b2111; color: var(--yellow); }
+  .b-skipped { background: #21262d; color: var(--muted); }
+  .txt { max-width: 420px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  a { color: #58a6ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .media-badge { font-size: 11px; color: var(--muted); }
+  section h3 { font-size: 15px; margin: 22px 0 10px; }
+  .logbox { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; max-height: 300px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 12px; }
+  .logline { padding: 1px 0; color: var(--muted); }
+  .logline .ERROR { color: var(--red); } .logline .INFO { color: var(--green); }
+  .table-wrap { overflow-x: auto; }
+  .err-detail { color: var(--red); font-size: 11px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 8px; }
+  .panel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 720px) { .panel-grid { grid-template-columns: 1fr; } }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input[type=text], select { background: #0d1117; border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  input[type=text] { flex: 1 1 260px; }
+  button { background: var(--accent); color: #1a1205; border: none; border-radius: 8px;
+    padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .hint { color: var(--muted); font-size: 12px; margin: 6px 0 10px; }
+  .result { margin-top: 10px; font-size: 13px; padding: 8px 10px; border-radius: 8px; display: none; }
+  .result.ok { display: block; background: #12261e; color: var(--green); border: 1px solid #1c3a2b; }
+  .result.err { display: block; background: #2d1517; color: var(--red); border: 1px solid #4a2226; }
+  .result a { color: inherit; text-decoration: underline; }
+  code { background: #0d1117; border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; font-size: 12px; word-break: break-all; }
+  .b-manual { background: #1a1533; color: var(--purple); }
+  .b-auto { background: #10202b; color: #58a6ff; }
+</style>
+</head>
+<body>
+<h1><span class="zap">⚡</span> X → Nostr Bridge</h1>
+<div class="sub" id="sub">loading…</div>
+
+<div class="cards" id="cards"></div>
+
+<div class="panel-grid">
+  <section>
+    <h3>Manual repost</h3>
+    <div class="panel">
+      <div class="hint">Paste any x.com post URL and choose which Nostr account should publish it. Works for text, photos and video.</div>
+      <div class="row">
+        <input type="text" id="repost-url" placeholder="https://x.com/username/status/1234567890">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <select id="repost-account"></select>
+        <button id="repost-btn" onclick="doRepost()">Publish to Nostr</button>
+      </div>
+      <div class="result" id="repost-result"></div>
+    </div>
+  </section>
+
+  <section>
+    <h3>Alerts</h3>
+    <div class="panel" id="ntfy-panel">
+      <div class="hint" id="ntfy-hint">loading…</div>
+    </div>
+  </section>
+</div>
+
+<section>
+  <h3>Post log</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Tweet time (UTC)</th><th>Account</th><th>Content</th><th>Media</th><th>Status</th><th>Relays</th><th>Links</th></tr></thead>
+      <tbody id="posts"></tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h3>System log</h3>
+  <div class="logbox" id="logs"></div>
+</section>
+
+<script>
+const esc = s => (s || "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = ts => ts ? ts.replace('T', ' ').replace('Z', '') : '—';
+const ago = ts => {
+  if (!ts) return '—';
+  const s = (Date.now() - new Date(ts).getTime()) / 1000;
+  if (s < 90) return Math.round(s) + 's ago';
+  if (s < 5400) return Math.round(s / 60) + 'm ago';
+  if (s < 129600) return Math.round(s / 3600) + 'h ago';
+  return Math.round(s / 86400) + 'd ago';
+};
+
+async function refresh() {
+  try {
+    const [sum, posts, logs] = await Promise.all([
+      fetch('/api/summary').then(r => r.json()),
+      fetch('/api/posts?limit=100').then(r => r.json()),
+      fetch('/api/logs?limit=100').then(r => r.json()),
+    ]);
+
+    document.getElementById('sub').textContent =
+      `last cycle ${ago(sum.last_cycle)} · polling every ${Math.round(sum.poll_interval / 60)} min · ` +
+      `X sessions active: ${sum.pool_active}/${sum.pool_total} · relays: ${sum.relays.length}`;
+
+    // account dropdown (preserve current selection)
+    const sel = document.getElementById('repost-account');
+    if (sel.options.length !== sum.accounts.length) {
+      const cur = sel.value;
+      sel.innerHTML = sum.accounts.map(a => `<option value="${esc(a.x_username)}">@${esc(a.x_username)}</option>`).join('');
+      if (cur) sel.value = cur;
+    }
+
+    // alerts panel
+    const n = sum.ntfy || {};
+    const hint = document.getElementById('ntfy-hint');
+    if (n.enabled) {
+      hint.innerHTML =
+        `You'll get a push notification if X sessions expire or a post fails to publish.<br><br>` +
+        `<b>Subscribe:</b> open the <a href="https://ntfy.sh/app" target="_blank">ntfy app</a> (iOS/Android/web) and add the topic:<br>` +
+        `<code>${esc(n.topic)}</code><br>` +
+        `<span style="color:var(--muted)">or open <a href="${esc(n.subscribe_url)}" target="_blank">${esc(n.subscribe_url)}</a> in a browser.</span>` +
+        `<div class="row" style="margin-top:10px"><button class="ghost" id="test-btn" onclick="testNotif()">Send test notification</button></div>` +
+        `<div class="result" id="notif-result"></div>`;
+    } else {
+      hint.textContent = 'Notifications are not configured.';
+    }
+
+    document.getElementById('cards').innerHTML = sum.accounts.map(a => `
+      <div class="card">
+        <h2><a href="https://x.com/${esc(a.x_username)}" target="_blank">@${esc(a.x_username)}</a> → nostr</h2>
+        <div class="npub"><a href="https://njump.me/${esc(a.npub)}" target="_blank">${esc(a.npub)}</a></div>
+        <div class="kv"><span class="k">Posted</span><span class="stat-ok">${a.posted}</span></div>
+        <div class="kv"><span class="k">Failed</span><span class="${a.failed ? 'stat-bad' : ''}">${a.failed}</span></div>
+        <div class="kv"><span class="k">Last check</span><span>${ago(a.last_check)}</span></div>
+        <div class="kv"><span class="k">Last nostr post</span><span>${ago(a.last_post)}</span></div>
+      </div>`).join('');
+
+    document.getElementById('posts').innerHTML = posts.length ? posts.map(p => {
+      const nMedia = p.media.length;
+      const kinds = p.media.map(m => m.mime.startsWith('video') ? '🎬' : '🖼️').join('');
+      const links = [`<a href="${esc(p.tweet_url)}" target="_blank">X</a>`];
+      if (p.event_id) links.push(`<a href="https://njump.me/${esc(p.event_id)}" target="_blank">nostr</a>`);
+      return `<tr>
+        <td>${fmt(p.tweet_date ? p.tweet_date.slice(0, 16) : '')}</td>
+        <td>@${esc(p.account)}<br><span class="badge b-${p.source === 'manual' ? 'manual' : 'auto'}" style="margin-top:3px">${p.source === 'manual' ? 'manual' : 'auto'}</span></td>
+        <td><div class="txt">${esc(p.content || '')}</div>${p.error ? `<div class="err-detail">${esc(p.error)}</div>` : ''}</td>
+        <td class="media-badge">${nMedia ? kinds + ' ' + nMedia : '—'}</td>
+        <td><span class="badge b-${esc(p.status)}">${esc(p.status)}</span></td>
+        <td>${p.relays_total ? p.relays_ok + '/' + p.relays_total : '—'}</td>
+        <td>${links.join(' · ')}</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="7" style="color:var(--muted)">No cross-posts yet — new tweets will appear here.</td></tr>';
+
+    document.getElementById('logs').innerHTML = logs.map(l =>
+      `<div class="logline">${fmt(l.ts)} <span class="${esc(l.level)}">${esc(l.level)}</span> ${l.account ? '@' + esc(l.account) : ''} ${esc(l.message)}</div>`
+    ).join('');
+  } catch (e) {
+    document.getElementById('sub').textContent = 'failed to load: ' + e;
+  }
+}
+async function doRepost() {
+  const btn = document.getElementById('repost-btn');
+  const res = document.getElementById('repost-result');
+  const url = document.getElementById('repost-url').value.trim();
+  const account = document.getElementById('repost-account').value;
+  if (!url) { res.className = 'result err'; res.textContent = 'Paste a tweet URL first.'; return; }
+  btn.disabled = true; btn.textContent = 'Publishing…';
+  res.className = 'result'; res.textContent = '';
+  try {
+    const r = await fetch('/api/repost', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, account }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Failed');
+    res.className = 'result ok';
+    res.innerHTML = `Published to @${esc(data.account)} — accepted by ${data.relays_ok}/${data.relays_total} relays` +
+      (data.media_count ? ` · ${data.media_count} media` : '') +
+      ` · <a href="https://njump.me/${esc(data.event_id)}" target="_blank">view note</a>`;
+    document.getElementById('repost-url').value = '';
+    refresh();
+  } catch (e) {
+    res.className = 'result err'; res.textContent = e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Publish to Nostr';
+  }
+}
+
+async function testNotif() {
+  const btn = document.getElementById('test-btn');
+  const res = document.getElementById('notif-result');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const r = await fetch('/api/test-notification', { method: 'POST' });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Failed');
+    res.className = 'result ok'; res.textContent = 'Sent! Check your ntfy app.';
+  } catch (e) {
+    res.className = 'result err'; res.textContent = e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Send test notification';
+  }
+}
+
+refresh();
+setInterval(refresh, 30000);
+</script>
+</body>
+</html>

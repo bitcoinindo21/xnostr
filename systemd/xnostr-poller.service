@@ -1,0 +1,20 @@
+[Unit]
+Description=X to Nostr bridge - poller
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=xnostr
+Group=xnostr
+WorkingDirectory=/opt/xnostr
+ExecStart=/opt/xnostr/venv/bin/python /opt/xnostr/poller.py
+Restart=always
+RestartSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/xnostr
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
